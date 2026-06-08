@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum DayType {
+  PUSH
+  PULL
+  LEGS
+  PUSH_ABS
+  HOME_UPPER
+  HOME_LOWER
+  HOME_FULL_BODY
+  HOME_ABS
+  REST
+  CUSTOM
+}
+
+enum MealSlot {
+  BREAKFAST
+  SNACK_1
+  LUNCH
+  PRE_WORKOUT
+  DINNER
+  SNACK_2
+}
+
+enum MovementType {
+  BENCH
+  SQUAT
+  DEADLIFT
+  OVERHEAD_PRESS
+  ROW
+  PULL_UP
+  LEG_PRESS
+  CURL
+  OTHER
+}
+
+enum PhotoKind {
+  FRONT
+  SIDE
+  BACK
+  OTHER
+}
+
+model User {
+  id               String            @id @db.Uuid
+  email            String?           @unique
+  name             String?
+  avatarUrl        String?
+  kcalGoal         Int               @default(2150)
+  proteinGoal      Int               @default(150)
+  carbsGoal        Int               @default(220)
+  fatGoal          Int               @default(65)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  workoutLogs      WorkoutLog[]
+  mealEntries      MealEntry[]
+  personalRecords  PersonalRecord[]
+  measurements     BodyMeasurement[]
+  progressPhotos   ProgressPhoto[]
+}
+
+model WorkoutLog {
+  id          String              @id @default(cuid())
+  userId      String              @db.Uuid
+  date        DateTime            @db.Date
+  dayType     DayType
+  title       String
+  notes       String?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises   WorkoutExerciseLog[]
+
+  @@unique([userId, date, dayType])
+  @@index([userId, date])
+}
+
+model WorkoutExerciseLog {
+  id            String          @id @default(cuid())
+  workoutLogId  String
+  exerciseName  String
+  movementType  MovementType    @default(OTHER)
+  targetSets    Int?
+  targetReps    String?
+  rest          String?
+  note          String?
+  order         Int             @default(0)
+  workoutLog    WorkoutLog      @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  sets          WorkoutSetLog[]
+
+  @@index([workoutLogId])
+  @@index([exerciseName])
+}
+
+model WorkoutSetLog {
+  id               String             @id @default(cuid())
+  exerciseLogId    String
+  setNumber        Int
+  reps             Int?
+  weight           Decimal?           @db.Decimal(7, 2)
+  rpe              Decimal?           @db.Decimal(3, 1)
+  completed        Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+  exerciseLog      WorkoutExerciseLog @relation(fields: [exerciseLogId], references: [id], onDelete: Cascade)
+
+  @@unique([exerciseLogId, setNumber])
+}
+
+model MealEntry {
+  id        String   @id @default(cuid())
+  userId    String   @db.Uuid
+  date      DateTime @db.Date
+  slot      MealSlot
+  food      String
+  weightG   Decimal? @db.Decimal(8, 2)
+  proteinG  Decimal  @default(0) @db.Decimal(7, 2)
+  carbsG    Decimal  @default(0) @db.Decimal(7, 2)
+  fatG      Decimal  @default(0) @db.Decimal(7, 2)
+  kcal      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, slot])
+  @@index([userId, date])
+}
+
+model PersonalRecord {
+  id            String       @id @default(cuid())
+  userId        String       @db.Uuid
+  exerciseName  String
+  movementType  MovementType @default(OTHER)
+  weight        Decimal      @db.Decimal(7, 2)
+  reps          Int
+  estimatedOneRm Decimal?    @db.Decimal(7, 2)
+  date          DateTime     @db.Date
+  sourceSetId   String?
+  createdAt     DateTime     @default(now())
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, movementType, date])
+  @@index([userId, exerciseName])
+}
+
+model BodyMeasurement {
+  id        String   @id @default(cuid())
+  userId    String   @db.Uuid
+  date      DateTime @db.Date
+  weightKg  Decimal? @db.Decimal(6, 2)
+  bodyFatPct Decimal? @db.Decimal(5, 2)
+  chestCm   Decimal? @db.Decimal(6, 2)
+  waistCm   Decimal? @db.Decimal(6, 2)
+  hipsCm    Decimal? @db.Decimal(6, 2)
+  armCm     Decimal? @db.Decimal(6, 2)
+  thighCm   Decimal? @db.Decimal(6, 2)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model ProgressPhoto {
+  id        String    @id @default(cuid())
+  userId    String    @db.Uuid
+  date      DateTime  @db.Date
+  kind      PhotoKind @default(OTHER)
+  storagePath String
+  publicUrl String?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
